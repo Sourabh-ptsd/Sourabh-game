@@ -17,6 +17,86 @@ jobs:
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Full screen (hide bars, use camera area, fixed text size)
+        run: |
+          cat > android/app/src/main/java/com/sourabh/games/MainActivity.java <<'EOF'
+          package com.sourabh.games;
+
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                getWindow().setAttributes(lp);
+              }
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              getBridge().getWebView().getSettings().setTextZoom(100);
+              hideBars();
+            }
+
+            private void hideBars() {
+              getWindow().getDecorView().setSystemUiVisibility(
+                  View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
+
+            @Override
+            public void onBackPressed() {
+              android.webkit.WebView web = getBridge().getWebView();
+              if (web.canGoBack()) web.goBack();
+              else super.onBackPressed();
+            }
+
+            @Override
+            public void onWindowFocusChanged(boolean focus) {
+              super.onWindowFocusChanged(focus);
+              if (focus) hideBars();
+            }
+          }
+          EOF
+      - name: New app icon
+        run: |
+          R=android/app/src/main/res
+          mkdir -p $R/drawable-v24 $R/mipmap-anydpi-v26
+          cat > $R/drawable-v24/sg_fg.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <group android:pivotX="54" android:pivotY="54" android:scaleX="0.88" android:scaleY="0.88">
+              <path android:pathData="M27 27L35 29L82 76L76 82L29 35Z" android:fillColor="#dff8ff" android:strokeColor="#3ad8ff" android:strokeWidth="1.2" />
+              <path android:pathData="M81 27L73 29L26 76L32 82L79 35Z" android:fillColor="#ffe6fb" android:strokeColor="#ff4ad8" android:strokeWidth="1.2" />
+              <path android:pathData="M54 26L80 37L76 66L54 87L32 66L28 37Z" android:fillColor="#160c34" android:strokeColor="#ffd36b" android:strokeWidth="3.2" />
+              <path android:pathData="M54 31L75 40L72 64L54 81L36 64L33 40Z" android:strokeColor="#8a5ae8" android:strokeWidth="1.2" />
+              <path android:pathData="M42 46L53 46L51 51L44 51L44 54L49 54L53 58L53 67L49 71L37 71L39 66L46 66L46 62L42 62L38 58L38 50Z" android:fillColor="#4ae8ff" />
+              <path android:pathData="M59 46L72 46L70 51L62 51L62 66L67 66L67 62L64 62L64 57L72 57L72 68L69 71L59 71L55 67L55 50Z" android:fillColor="#ffd36b" />
+              <path android:pathData="M41 41L40 27L48 34L54 20L60 34L68 27L67 41Z" android:fillColor="#ffd36b" android:strokeColor="#fff3c0" android:strokeWidth="1" />
+              <path android:pathData="M54 30.5L57 34.5L54 38.5L51 34.5Z" android:fillColor="#ff3a6a" />
+            </group>
+          </vector>
+          XML
+          cat > $R/drawable-v24/sg_bg.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:pathData="M0 0H108V108H0Z">
+              <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:startColor="#6A30D0" android:centerColor="#2A1060" android:endColor="#0C0420" />
+              </aapt:attr>
+            </path>
+          </vector>
+          XML
+          cat > $R/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/sg_bg" />
+            <foreground android:drawable="@drawable/sg_fg" />
+          </adaptive-icon>
+          XML
+          cp $R/mipmap-anydpi-v26/ic_launcher.xml $R/mipmap-anydpi-v26/ic_launcher_round.xml
       - name: Lock landscape
         run: sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
       - name: Use fixed signing key (so updates keep your data)
